@@ -15,7 +15,11 @@ export function parseEmailList(raw: string | undefined): Set<string> {
 const isProduction = () => (process.env.NODE_ENV ?? env.NODE_ENV) === "production";
 
 function adminEmails(): Set<string> {
-  return parseEmailList(process.env.CORTEX_ADMIN_EMAILS ?? env.CORTEX_ADMIN_EMAILS);
+  const admins = parseEmailList(process.env.CORTEX_ADMIN_EMAILS ?? env.CORTEX_ADMIN_EMAILS);
+  if (admins.size > 0) return admins;
+  // Zero-config default: the mailbox that sends sign-in codes (SMTP_USER) is the owner's,
+  // so treat it as the admin until CORTEX_ADMIN_EMAILS is set.
+  return parseEmailList(process.env.SMTP_USER ?? env.SMTP_USER);
 }
 
 function allowedEmails(): Set<string> {

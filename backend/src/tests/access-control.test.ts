@@ -20,6 +20,7 @@ afterEach(() => {
   process.env.NODE_ENV = "test";
   delete process.env.CORTEX_ADMIN_EMAILS;
   delete process.env.CORTEX_ALLOWED_EMAILS;
+  delete process.env.SMTP_USER;
 });
 
 describe("access helpers", () => {
@@ -36,6 +37,14 @@ describe("access helpers", () => {
     process.env.NODE_ENV = "production";
     expect(isSignInAllowed("anyone@example.com")).toBe(false);
     expect(isAdminEmail("anyone@example.com")).toBe(false);
+  });
+
+  it("falls back to SMTP_USER as admin when no admin list is set", () => {
+    process.env.NODE_ENV = "production";
+    process.env.SMTP_USER = "Owner@Gmail.com";
+    expect(isAdminEmail("owner@gmail.com")).toBe(true);
+    expect(isSignInAllowed("owner@gmail.com")).toBe(true);
+    expect(isAdminEmail("someone@else.com")).toBe(false);
   });
 
   it("uses the admin and allow lists", () => {
