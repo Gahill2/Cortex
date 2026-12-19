@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { requireAuth } from "../../middleware/auth.js";
+import { requireAdmin } from "../../middleware/access.js";
 import { routeRateLimit } from "../../middleware/rate-limit.js";
 import { sendSuccess } from "../../utils/api-response.js";
 import {
@@ -33,7 +34,7 @@ import { HttpError } from "../../utils/http-error.js";
 
 export const cortexHomelabRouter = Router();
 
-cortexHomelabRouter.use(requireAuth);
+cortexHomelabRouter.use(requireAuth, requireAdmin);
 
 const emptyMetrics: HomelabMetrics = {
   available: false,

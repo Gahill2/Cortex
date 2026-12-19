@@ -90,6 +90,16 @@ const envSchema = z.object({
     .optional()
     .default("false")
     .transform((v) => ["1", "true", "yes", "on"].includes(v.trim().toLowerCase())),
+  /**
+   * Comma-separated emails allowed to sign in (OTP, TOTP, password). Admins and the
+   * demo user are always allowed. In production an empty list means only admins can sign in.
+   */
+  CORTEX_ALLOWED_EMAILS: z.string().optional().default(""),
+  /**
+   * Comma-separated emails that get admin features: Homelab controls, shared Nextcloud,
+   * Obsidian vault, n8n triggers. In production an empty list means nobody is admin.
+   */
+  CORTEX_ADMIN_EMAILS: z.string().optional().default(""),
   SPOTIFY_CLIENT_ID: z.string().optional().default(""),
   SPOTIFY_CLIENT_SECRET: z.string().optional().default(""),
   SPOTIFY_REDIRECT_URI: z.string().optional().default("http://localhost:4000/api/spotify/oauth/callback"),

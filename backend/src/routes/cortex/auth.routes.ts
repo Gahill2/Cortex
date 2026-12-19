@@ -19,6 +19,7 @@ import {
 } from "../../features/auth/totp-service.js";
 import { demoAuthEnabled, env } from "../../config/env.js";
 import { prisma } from "../../db/prisma.js";
+import { isAdminEmail, isSignInAllowed } from "../../middleware/access.js";
 
 const loginSchema = z.object({
   email: z.email(),
@@ -149,7 +150,11 @@ cortexAuthRouter.get("/session", requireAuth, routeRateLimit(30, 60_000), (req, 
     }
     sessionLockStore.unlock(bearerToken);
   }
-  res.json({ authenticated: true, user: req.auth, pinUnlock: demoAuthEnabled });
+  res.json({
+    authenticated: true,
+    user: { ...req.auth, isAdmin: isAdminEmail(req.auth?.email) },
+    pinUnlock: demoAuthEnabled,
+  });
 });
 
 cortexAuthRouter.post("/lock", requireAuth, routeRateLimit(10, 60_000), (req, res) => {
@@ -208,6 +213,11 @@ const OTP_SEND_LIMIT = env.NODE_ENV === "development" ? 30 : 3;
 
 cortexAuthRouter.post("/send-otp", routeRateLimit(OTP_SEND_LIMIT, 60_000), async (req, res) => {
   const { email } = sendOtpSchema.parse(req.body);
+  if (!isSignInAllowed(email)) {
+    // Same response as a real send so the allowlist can't be probed.
+    res.json({ ok: true, message: "If that address is recognized, a code has been sent." });
+    return;
+  }
   const code = await otpStore.create(email);
   const emailed = await sendOtpEmail(email, code);
   const body: {
@@ -239,7 +249,7 @@ cortexAuthRouter.post("/send-otp", routeRateLimit(OTP_SEND_LIMIT, 60_000), async
  */
 cortexAuthRouter.post("/verify-otp", routeRateLimit(10, 60_000), async (req, res) => {
   const { email, code } = verifyOtpSchema.parse(req.body);
-  const valid = await otpStore.verify(email, code);
+  const valid = isSignInAllowed(email) && (await otpStore.verify(email, code));
   if (!valid) {
     throw new HttpError(401, "Invalid or expired verification code");
   }
@@ -265,6 +275,14 @@ cortexAuthRouter.post("/verify-otp", routeRateLimit(10, 60_000), async (req, res
 cortexAuthRouter.post("/begin-login", routeRateLimit(OTP_SEND_LIMIT, 60_000), async (req, res) => {
   const { email } = sendOtpSchema.parse(req.body);
   const normalized = email.trim().toLowerCase();
+  if (!isSignInAllowed(normalized)) {
+    res.json({
+      ok: true,
+      method: "email_otp" as const,
+      message: "If that address is recognized, a code has been sent.",
+    });
+    return;
+  }
   const { enabled: totpEnabled } = await getTotpStatusForEmail(normalized);
 
   // Dev bypass: ignore TOTP and use email OTP so development sign-in is fast.
@@ -315,7 +333,7 @@ cortexAuthRouter.post("/begin-login", routeRateLimit(OTP_SEND_LIMIT, 60_000), as
  */
 cortexAuthRouter.post("/verify-totp", routeRateLimit(10, 60_000), async (req, res) => {
   const { email, code } = verifyTotpSchema.parse(req.body);
-  const valid = await verifyTotpLogin(email, code);
+  const valid = isSignInAllowed(email) && (await verifyTotpLogin(email, code));
   if (!valid) {
     throw new HttpError(401, "Invalid authenticator code");
   }
