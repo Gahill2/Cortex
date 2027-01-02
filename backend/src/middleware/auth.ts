@@ -1,6 +1,10 @@
 import type { NextFunction, Request, Response } from "express";
 import { verifyAccessToken } from "../utils/jwt.js";
 import { HttpError } from "../utils/http-error.js";
+import { isSignInAllowed } from "./access.js";
+
+/** Desktop app identity issued only via /desktop-token (localhost + CORTEX_DESKTOP_SECRET). */
+const DESKTOP_EMAIL = "local@cortex.app";
 
 declare module "express-serve-static-core" {
   interface Request {
@@ -27,6 +31,10 @@ export const requireAuth = (req: Request, _res: Response, next: NextFunction): v
     req.auth = verifyAccessToken(token);
   } catch {
     throw new HttpError(401, "Invalid or expired session token");
+  }
+  // Removing someone from the allowlist revokes their existing sessions too.
+  if (req.auth.email !== DESKTOP_EMAIL && !isSignInAllowed(req.auth.email)) {
+    throw new HttpError(401, "Account is not allowed to sign in");
   }
   next();
 };

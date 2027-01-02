@@ -18,6 +18,7 @@ import { isGmailConfigured, listInbox } from "../../features/gmail/gmail-service
 import { isNotionConnected, notionContext } from "../../features/notion/notion-service.js";
 import { getObsidianContextForUser } from "./obsidian.routes.js";
 import { logAiExchange } from "../../features/obsidian/ai-vault-log.js";
+import { isAdminEmail } from "../../middleware/access.js";
 import {
   extractJsonArray,
   mergeMailCategories,
@@ -162,7 +163,10 @@ cortexAiRouter.post("/chat", routeRateLimit(30, 60_000), async (req, res) => {
 
     if (input.includeWorkspaceContext) {
       const { buildInjectedContext } = await import("../../features/ai/context-injection.js");
-      const obsText = await getObsidianContextForUser(req.auth!.userId);
+      // The Obsidian vault is the owner's; only admins get it as AI context.
+      const obsText = isAdminEmail(req.auth!.email)
+        ? await getObsidianContextForUser(req.auth!.userId)
+        : "";
       const ctx = await buildInjectedContext(req.auth!.userId, { obsidianText: obsText });
       if (ctx.formatted) {
         systemPrompt += "\n\n" + ctx.formatted;
@@ -184,7 +188,7 @@ cortexAiRouter.post("/chat", routeRateLimit(30, 60_000), async (req, res) => {
     const conversationId = input.conversationId ?? `conv_${Date.now()}`;
     let obsidianLogged = false;
     try {
-      obsidianLogged = await logAiExchange({
+      obsidianLogged = isAdminEmail(req.auth!.email) && await logAiExchange({
         userId: req.auth!.userId,
         userMessage: input.message,
         assistantReply: result.text,

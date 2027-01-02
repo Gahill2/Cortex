@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { requireAuth } from "../../middleware/auth.js";
+import { requireAdmin } from "../../middleware/access.js";
 import { routeRateLimit } from "../../middleware/rate-limit.js";
 import { sendSuccess } from "../../utils/api-response.js";
 import { HttpError } from "../../utils/http-error.js";
@@ -59,7 +60,7 @@ function vaultDisplayName(vaultPath: string): string {
 }
 
 // GET /obsidian/vault — get configured vault path
-obsidianRouter.get("/vault", requireAuth, async (req, res) => {
+obsidianRouter.get("/vault", requireAuth, requireAdmin, async (req, res) => {
   const userId = req.auth!.userId;
   const vaultPath = await resolveVaultPathForUser(userId, { autoBind: true });
   sendSuccess(res, {
@@ -70,7 +71,7 @@ obsidianRouter.get("/vault", requireAuth, async (req, res) => {
 });
 
 // POST /obsidian/vault — set vault path
-obsidianRouter.post("/vault", requireAuth, routeRateLimit(20, 60_000), async (req, res) => {
+obsidianRouter.post("/vault", requireAuth, requireAdmin, routeRateLimit(20, 60_000), async (req, res) => {
   const userId = req.auth!.userId;
   const { path: vaultPath } = z.object({ path: z.string().min(1) }).parse(req.body);
   if (!existsSync(vaultPath)) throw new HttpError(400, "Path does not exist on this machine");
@@ -89,7 +90,7 @@ function formatCaptureLine(text: string): string {
 }
 
 // POST /obsidian/capture — quick capture to daily note or inbox file
-obsidianRouter.post("/capture", requireAuth, routeRateLimit(30, 60_000), async (req, res) => {
+obsidianRouter.post("/capture", requireAuth, requireAdmin, routeRateLimit(30, 60_000), async (req, res) => {
   const userId = req.auth!.userId;
   const vaultPath = await resolveVaultPathForUser(userId, { autoBind: true });
   if (!vaultPath) throw new HttpError(400, "No vault configured");
@@ -127,7 +128,7 @@ obsidianRouter.post("/capture", requireAuth, routeRateLimit(30, 60_000), async (
 });
 
 // GET /obsidian/backlinks?path= — incoming/outgoing wikilinks for a note
-obsidianRouter.get("/backlinks", requireAuth, routeRateLimit(30, 60_000), async (req, res) => {
+obsidianRouter.get("/backlinks", requireAuth, requireAdmin, routeRateLimit(30, 60_000), async (req, res) => {
   const userId = req.auth!.userId;
   const vaultPath = await resolveVaultPathForUser(userId, { autoBind: true });
   if (!vaultPath) throw new HttpError(400, "No vault configured");
@@ -141,7 +142,7 @@ obsidianRouter.get("/backlinks", requireAuth, routeRateLimit(30, 60_000), async 
 });
 
 // GET /obsidian/graph — knowledge graph of wikilinks
-obsidianRouter.get("/graph", requireAuth, routeRateLimit(30, 60_000), async (req, res) => {
+obsidianRouter.get("/graph", requireAuth, requireAdmin, routeRateLimit(30, 60_000), async (req, res) => {
   const userId = req.auth!.userId;
   const vaultPath = await resolveVaultPathForUser(userId, { autoBind: true });
   if (!vaultPath) throw new HttpError(400, "No vault configured");
@@ -153,7 +154,7 @@ obsidianRouter.get("/graph", requireAuth, routeRateLimit(30, 60_000), async (req
 });
 
 // GET /obsidian/files — list all .md files in vault
-obsidianRouter.get("/files", requireAuth, async (req, res) => {
+obsidianRouter.get("/files", requireAuth, requireAdmin, async (req, res) => {
   const userId = req.auth!.userId;
   const vaultPath = await resolveVaultPathForUser(userId, { autoBind: true });
   if (!vaultPath) throw new HttpError(400, "No vault configured");
@@ -188,7 +189,7 @@ obsidianRouter.get("/files", requireAuth, async (req, res) => {
 });
 
 // GET /obsidian/file?path= — read file content
-obsidianRouter.get("/file", requireAuth, async (req, res) => {
+obsidianRouter.get("/file", requireAuth, requireAdmin, async (req, res) => {
   const userId = req.auth!.userId;
   const vaultPath = await resolveVaultPathForUser(userId, { autoBind: true });
   if (!vaultPath) throw new HttpError(400, "No vault configured");
@@ -202,7 +203,7 @@ obsidianRouter.get("/file", requireAuth, async (req, res) => {
 });
 
 // POST /obsidian/file — create or update a file
-obsidianRouter.post("/file", requireAuth, routeRateLimit(30, 60_000), async (req, res) => {
+obsidianRouter.post("/file", requireAuth, requireAdmin, routeRateLimit(30, 60_000), async (req, res) => {
   const userId = req.auth!.userId;
   const vaultPath = await resolveVaultPathForUser(userId, { autoBind: true });
   if (!vaultPath) throw new HttpError(400, "No vault configured");
@@ -226,7 +227,7 @@ obsidianRouter.post("/file", requireAuth, routeRateLimit(30, 60_000), async (req
 });
 
 // GET /obsidian/search?q= — search file names and content
-obsidianRouter.get("/search", requireAuth, async (req, res) => {
+obsidianRouter.get("/search", requireAuth, requireAdmin, async (req, res) => {
   const userId = req.auth!.userId;
   const vaultPath = await resolveVaultPathForUser(userId, { autoBind: true });
   if (!vaultPath) throw new HttpError(400, "No vault configured");
@@ -265,7 +266,7 @@ obsidianRouter.get("/search", requireAuth, async (req, res) => {
 });
 
 // GET /obsidian/context — recent + pinned files for AI context
-obsidianRouter.get("/context", requireAuth, async (req, res) => {
+obsidianRouter.get("/context", requireAuth, requireAdmin, async (req, res) => {
   const ctx = await getObsidianContextForUser(req.auth!.userId);
   sendSuccess(res, { context: ctx });
 });

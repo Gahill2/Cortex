@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import { requireAuth } from "../../middleware/auth.js";
+import { requireAdmin } from "../../middleware/access.js";
 import { routeRateLimit } from "../../middleware/rate-limit.js";
 import { sendSuccess } from "../../utils/api-response.js";
 import {
@@ -16,7 +17,7 @@ import {
 
 export const cortexCloudRouter = Router();
 
-cortexCloudRouter.use(requireAuth);
+cortexCloudRouter.use(requireAuth, requireAdmin);
 
 cortexCloudRouter.get("/status", routeRateLimit(60, 60_000), async (_req, res) => {
   const status = await getCloudStatus();
